@@ -16,6 +16,7 @@ const routeSendRequest = require('./routes/routeSendRequest');
 const routeSupplier = require('./routes/routeSupplier');
 const routeTray = require('./routes/routeTray');
 const routeUser = require('./routes/routeUser');
+const routeMyRequests = require('./routes/routeMyRequests');
 
 const app = express();
 const port = 3001;
@@ -52,9 +53,11 @@ app.use('/api', routeSendRequest);
 app.use('/api', routePrice);
 //Metodos para relizar la orden de compra de la solicitud de compra
 app.use('/api', routePurchaseOrder);
+app.use('/api', routeMyRequests);
 
 //Metodos de reporteria
 app.use('/api', routeReport);
+app.use('/api', require('./routes/routeTray'));
 
 app.listen(port, () => {
   console.log(`Server running on http://localhost:${port}`);

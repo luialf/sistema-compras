@@ -1,228 +1,88 @@
+// backend/services/bandeja.js
 const { getPool } = require('../config/dbConfig');
 
-const consultSmsBandejaJefeInmediato = async (idEmp, idPue) => {
-  let connection;
-
+/** Bandeja del GERENTE FINANCIERO (compatibilidad) */
+const bandejaGerente = async (idEmp) => {
+  let cn;
   try {
     const pool = await getPool();
-    connection = await pool.getConnection();
+    cn = await pool.getConnection();
 
-    const result = await connection.execute(
-      `SELECT COUNT(*)
-        FROM SOLICITUD_COMPRA A
-            LEFT JOIN EMPLEADO B ON A.SOLICITANTE = B.ID_EMP
-            LEFT JOIN EMPLEADO D ON A.JEFE_INMEDIATO = D.ID_EMP
-            LEFT JOIN ESTATUS_SOLICITUD C ON A.ID_ESSOL = C.ID_ESSOL
-        WHERE D.ID_PUE = :idPue
-            AND D.ID_EMP = :idEmp
-            AND A.ID_ESSOL = 1
-            AND A.ID_ESSOL NOT IN (2, 7)`,
-      [idPue, idEmp]
-    );
+    const sql = `
+      SELECT
+          s.ID_SOLC,
+          sol.NOMBRE_EMP                              AS SOLICITANTE,
+          ger.NOMBRE_EMP                              AS PERSONA_CARGO,
+          es.NOMBRE_ESSOL                             AS ESTATUS,
+          s.NO_SOLC,
+          TO_CHAR(s.FECHA_SOLC, 'YYYY-MM-DD HH24:MI') AS FECHA_SOLC
+      FROM SOLICITUD_COMPRA s
+      JOIN EMPLEADO sol      ON sol.ID_EMP = s.SOLICITANTE
+      LEFT JOIN EMPLEADO ger ON ger.ID_EMP = s.GERENTE_FINANCIERO
+      JOIN ESTATUS_SOLICITUD es ON es.ID_ESSOL = s.ID_ESSOL
+      WHERE s.GERENTE_FINANCIERO = :idEmp
+        AND (
+              s.ID_ESSOL IN (1,4,9,12)
+           OR UPPER(es.NOMBRE_ESSOL) IN ('CREADA','EN_COTIZACION','EN COTIZACION')
+        )
+      ORDER BY s.FECHA_SOLC DESC, s.ID_SOLC DESC
+    `;
 
-    if (result.rows.length === 0) {
-        return null;
-    }
-  
-    return result.rows;
+    const rs = await cn.execute(sql, { idEmp });
+    const rows = rs.rows || [];
+    console.log('[bandejaGerente] idEmp=', idEmp, 'rows=', rows.length);
+    return rows;
   } catch (err) {
-    console.error(err);
-    return null;
+    console.error('bandejaGerente =>', err.message);
+    return [];
   } finally {
-    if (connection) {
-      await connection.close();
-    }
+    if (cn) await cn.close();
   }
 };
 
-const consultSmsBandejaAuxiliar = async (idEmp, idPue) => {
-  let connection;
-
+/** Bandeja por RESPONSABLE (Jefe ó Gerente) */
+const bandejaPorResponsable = async (idEmp) => {
+  let cn;
   try {
     const pool = await getPool();
-    connection = await pool.getConnection();
+    cn = await pool.getConnection();
 
-    const result = await connection.execute(
-      `SELECT COUNT(*)
-        FROM SOLICITUD_COMPRA A
-            LEFT JOIN EMPLEADO B ON A.SOLICITANTE = B.ID_EMP
-            LEFT JOIN EMPLEADO D ON A.AUXILIAR_COMPRA = D.ID_EMP
-            LEFT JOIN ESTATUS_SOLICITUD C ON A.ID_ESSOL = C.ID_ESSOL
-        WHERE D.ID_PUE = :idPue
-            AND D.ID_EMP = :idEmp
-            AND A.ID_ESSOL IN (3, 5)
-            AND A.ID_ESSOL NOT IN (2, 7)`,
-      [idPue, idEmp]
-    );
+    const sql = `
+      SELECT
+        s.ID_SOLC,
+        sol.NOMBRE_EMP                              AS SOLICITANTE,
+        NVL(ger.NOMBRE_EMP, je.NOMBRE_EMP)          AS PERSONA_CARGO,
+        es.NOMBRE_ESSOL                             AS ESTATUS,
+        s.NO_SOLC,
+        TO_CHAR(s.FECHA_SOLC, 'YYYY-MM-DD HH24:MI') AS FECHA_SOLC
+      FROM SOLICITUD_COMPRA s
+      JOIN EMPLEADO sol ON sol.ID_EMP = s.SOLICITANTE
+      LEFT JOIN EMPLEADO je  ON je.ID_EMP  = s.JEFE_INMEDIATO
+      LEFT JOIN EMPLEADO ger ON ger.ID_EMP = s.GERENTE_FINANCIERO
+      JOIN ESTATUS_SOLICITUD es ON es.ID_ESSOL = s.ID_ESSOL
+      WHERE
+            (s.JEFE_INMEDIATO = :idEmp
+             AND ( s.ID_ESSOL IN (1,9)
+                   OR UPPER(es.NOMBRE_ESSOL) IN ('CREADA') ))
+         OR (s.GERENTE_FINANCIERO = :idEmp
+             AND ( s.ID_ESSOL IN (4,12)
+                   OR UPPER(es.NOMBRE_ESSOL) IN ('EN_COTIZACION','EN COTIZACION') ))
+      ORDER BY s.FECHA_SOLC DESC, s.ID_SOLC DESC
+    `;
 
-    if (result.rows.length === 0) {
-        return null;
-    }
-  
-    return result.rows;
+    const rs = await cn.execute(sql, { idEmp });
+    const rows = rs.rows || [];
+    console.log('[bandejaPorResponsable] idEmp=', idEmp, 'rows=', rows.length);
+    return rows;
   } catch (err) {
-    console.error(err);
-    return null;
+    console.error('bandejaPorResponsable =>', err.message);
+    return [];
   } finally {
-    if (connection) {
-      await connection.close();
-    }
+    if (cn) await cn.close();
   }
 };
 
-const consultSmsBandejaGerente = async (idEmp, idPue) => {
-  let connection;
-
-  try {
-    const pool = await getPool();
-    connection = await pool.getConnection();
-
-    const result = await connection.execute(
-      `SELECT COUNT(*)
-        FROM SOLICITUD_COMPRA A
-            LEFT JOIN EMPLEADO B ON A.SOLICITANTE = B.ID_EMP
-            LEFT JOIN EMPLEADO D ON A.GERENTE_FINANCIERO = D.ID_EMP
-            LEFT JOIN ESTATUS_SOLICITUD C ON A.ID_ESSOL = C.ID_ESSOL
-        WHERE D.ID_PUE = :idPue
-            AND D.ID_EMP = :idEmp
-            AND A.ID_ESSOL = 4
-            AND A.ID_ESSOL NOT IN (2, 7)`,
-      [idPue, idEmp]
-    );
-
-    if (result.rows.length === 0) {
-        return null;
-    }
-  
-    return result.rows;
-  } catch (err) {
-    console.error(err);
-    return null;
-  } finally {
-    if (connection) {
-      await connection.close();
-    }
-  }
+module.exports = {
+  bandejaGerente,
+  bandejaPorResponsable,
 };
-
-const consultBandejaAuxiliar = async (idEmp, idPue) => {
-  let connection;
-
-  try {
-    const pool = await getPool();
-    connection = await pool.getConnection();
-
-    const result = await connection.execute(
-      `SELECT A.ID_SOLC,
-              B.NOMBRE_EMP SOLICITANTE,
-              D.NOMBRE_EMP JEFE_INMEDIATO,
-              C.NOMBRE_ESSOL ESTATUS,
-              A.NO_SOLC,
-              A.FECHA_SOLC
-        FROM SOLICITUD_COMPRA A
-            LEFT JOIN EMPLEADO B ON A.SOLICITANTE = B.ID_EMP
-            LEFT JOIN EMPLEADO D ON A.AUXILIAR_COMPRA = D.ID_EMP
-            LEFT JOIN ESTATUS_SOLICITUD C ON A.ID_ESSOL = C.ID_ESSOL
-        WHERE D.ID_PUE = :idPue
-            AND D.ID_EMP = :idEmp
-            AND A.ID_ESSOL IN (3, 5)
-            AND A.ID_ESSOL NOT IN (2, 7)`,
-      [idPue, idEmp]
-    );
-
-    if (result.rows.length === 0) {
-        return null;
-    }
-  
-    return result.rows;
-  } catch (err) {
-    console.error(err);
-    return null;
-  } finally {
-    if (connection) {
-      await connection.close();
-    }
-  }
-};
-
-const consultBandejaJefeInmediato = async (idEmp, idPue) => {
-  let connection;
-
-  try {
-    const pool = await getPool();
-    connection = await pool.getConnection();
-
-    const result = await connection.execute(
-      `SELECT A.ID_SOLC,
-              B.NOMBRE_EMP SOLICITANTE,
-              D.NOMBRE_EMP JEFE_INMEDIATO,
-              C.NOMBRE_ESSOL ESTATUS,
-              A.NO_SOLC,
-              A.FECHA_SOLC
-        FROM SOLICITUD_COMPRA A
-            LEFT JOIN EMPLEADO B ON A.SOLICITANTE = B.ID_EMP
-            LEFT JOIN EMPLEADO D ON A.JEFE_INMEDIATO = D.ID_EMP
-            LEFT JOIN ESTATUS_SOLICITUD C ON A.ID_ESSOL = C.ID_ESSOL
-        WHERE D.ID_PUE = :idPue
-            AND D.ID_EMP = :idEmp
-            AND A.ID_ESSOL = 1
-            AND A.ID_ESSOL NOT IN (2, 7)`,
-      [idPue, idEmp]
-    );
-
-    if (result.rows.length === 0) {
-        return null;
-    }
-  
-    return result.rows;
-  } catch (err) {
-    console.error(err);
-    return null;
-  } finally {
-    if (connection) {
-      await connection.close();
-    }
-  }
-};
-
-const consultBandejaGerente = async (idEmp, idPue) => {
-  let connection;
-
-  try {
-    const pool = await getPool();
-    connection = await pool.getConnection();
-
-    const result = await connection.execute(
-      `SELECT A.ID_SOLC,
-              B.NOMBRE_EMP SOLICITANTE,
-              D.NOMBRE_EMP JEFE_INMEDIATO,
-              C.NOMBRE_ESSOL ESTATUS,
-              A.NO_SOLC,
-              A.FECHA_SOLC
-        FROM SOLICITUD_COMPRA A
-            LEFT JOIN EMPLEADO B ON A.SOLICITANTE = B.ID_EMP
-            LEFT JOIN EMPLEADO D ON A.GERENTE_FINANCIERO = D.ID_EMP
-            LEFT JOIN ESTATUS_SOLICITUD C ON A.ID_ESSOL = C.ID_ESSOL
-        WHERE D.ID_PUE = :idPue
-            AND D.ID_EMP = :idEmp
-            AND A.ID_ESSOL = 4
-            AND A.ID_ESSOL NOT IN (2, 7)`,
-      [idPue, idEmp]
-    );
-
-    if (result.rows.length === 0) {
-        return null;
-    }
-  
-    return result.rows;
-  } catch (err) {
-    console.error(err);
-    return null;
-  } finally {
-    if (connection) {
-      await connection.close();
-    }
-  }
-};
-
-module.exports = { consultSmsBandejaJefeInmediato, consultSmsBandejaAuxiliar, consultSmsBandejaGerente, consultBandejaJefeInmediato, consultBandejaAuxiliar, consultBandejaGerente  };

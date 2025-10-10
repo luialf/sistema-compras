@@ -1,12 +1,12 @@
 const oracledb = require('oracledb');
 
 const dbConfig = {
-  user: 'analisis',
+  /*user: 'alfredo',
   password: '1234',
-  connectString: '20.3.233.114:1521/xe'
-  /*user: 'AARON',
-  password: 'AARONDB',
-  connectString: 'localhost:1521/orcl'*/
+  connectString: '20.3.233.114:1521/xe'*/
+  user: 'ALFREDO',
+  password: '1234',
+  connectString: 'localhost:1521/orcl'
 };
 
 let pool;

@@ -1,53 +1,31 @@
+// backend/routes/routeTray.js
 const express = require('express');
 const router = express.Router();
-const bandeja = require('../services/bandeja');
+const bandejaSvc = require('../services/bandeja');
 
-//Ruta para validar los sms del rol Jefe Inmediato
-router.post('/smsBandejaJefeInmediato', async (req, res) => {
-    const { idEmp, idPue } = req.body;
-    const filter = await bandeja.consultSmsBandejaJefeInmediato(idEmp, idPue);
-    
-    filter ? res.json(filter) : res.status(401).send('Without access to SMS from Immediate Boss');
+// Bandeja combinada (JEFE: CREADA / GERENTE: EN_COTIZACION)
+router.post('/bandeja', async (req, res) => {
+  try {
+    const { idEmp } = req.body; // ID_EMP del usuario logueado (Alfredo = 1)
+    console.log('[POST /bandeja] body =>', req.body, '| idEmp ->', idEmp);
+    const data = await bandejaSvc.bandejaPorResponsable(Number(idEmp));
+    return res.json(data || []);
+  } catch (e) {
+    console.error('POST /bandeja =>', e.message);
+    return res.status(500).json([]);
+  }
 });
 
-//Ruta para validar los sms del rol Auxiliar
-router.post('/smsBandejaAuxiliar', async (req, res) => {
-    const { idEmp, idPue } = req.body;
-    const filter = await bandeja.consultSmsBandejaAuxiliar(idEmp, idPue);
-    
-    filter ? res.json(filter) : res.status(401).send('No access to Auxiliary SMS');
-});
-
-//Ruta para validar los sms de rol Gerente
-router.post('/smsBandejaGerente', async (req, res) => {
-    const { idEmp, idPue } = req.body;
-    const filter = await bandeja.consultSmsBandejaGerente(idEmp, idPue);
-    
-    filter ? res.json(filter) : res.status(401).send('No access to Manager SMS');
-});
-
-//Ruta para validar los mensajes de la bandeja del rol Jefe Inmediato
-router.post('/bandejaJefeInmediato', async (req, res) => {
-    const { idEmp, idPue } = req.body;
-    const filter = await bandeja.consultBandejaJefeInmediato(idEmp, idPue);
-    
-    filter ? res.json(filter) : res.status(401).send('Without access to Immediate Boss tray');
-});
-
-//Ruta para validar los mensajes de la bandeja del rol Auxiliar
-router.post('/bandejaAuxiliar', async (req, res) => {
-    const { idEmp, idPue } = req.body;
-    const filter = await bandeja.consultBandejaAuxiliar(idEmp, idPue);
-    
-    filter ? res.json(filter) : res.status(401).send('No access to Auxiliary tray');
-});
-
-//Ruta para validar los mensajes de la bandeja del rol Gerente
+// (Opcional) Bandeja clásica solo de gerente
 router.post('/bandejaGerente', async (req, res) => {
-    const { idEmp, idPue } = req.body;
-    const filter = await bandeja.consultBandejaGerente(idEmp, idPue);
-    
-    filter ? res.json(filter) : res.status(401).send('No access to Manager tray');
+  try {
+    const { idEmp } = req.body;
+    const data = await bandejaSvc.bandejaGerente(Number(idEmp));
+    return res.json(data || []);
+  } catch (e) {
+    console.error('POST /bandejaGerente =>', e.message);
+    return res.status(500).json([]);
+  }
 });
 
 module.exports = router;

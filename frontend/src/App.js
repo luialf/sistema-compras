@@ -30,6 +30,9 @@ import Rptprove from './components/Rptprove';
 import Rptsolcomp from './components/Rptsolcomp';
 import Rpttopprov from './components/Rpttopprov';
 import Rptmaestro from './components/Rptmaestro';
+import MisSolicitudes from './components/misSolicitudes';
+
+
 
 function App() {
   const [user, setUser] = useState(null);
@@ -74,6 +77,7 @@ function App() {
         <Route path="/rptsolcomp" element={user ? <Rptsolcomp /> : <Navigate to="/login" />} />
         <Route path="/rpttopprov" element={user ? <Rpttopprov /> : <Navigate to="/login" />} />
         <Route path="/rptmaestro" element={user ? <Rptmaestro /> : <Navigate to="/login" />} />
+        <Route path="/mis-solicitudes" element={<MisSolicitudes />} />
         <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} />} />
       </Routes>
     </Router>
@@ -81,3 +85,4 @@ function App() {
 }
 
 export default App;
+
